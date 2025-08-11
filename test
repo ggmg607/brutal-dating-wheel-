@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>The Brutal Dating Wheel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{--bg:#0b0b0c;--panel:#121214;--muted:#a0a0a6;--text:#f5f5f7;--accent:#ef4444;--border:#242428}
+    *{box-sizing:border-box}
+    body{margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#0b0b0c,#121214 30%,#0b0b0c 100%); color:var(--text)}
+    .wrap{max-width:1000px; margin:0 auto; padding:28px 18px 60px}
+    h1{font-size:28px; margin:0 0 6px}
+    .sub{color:var(--muted); margin:0 0 22px}
+    .card{background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:18px}
+    .row{display:flex; gap:14px; align-items:center}
+    .section-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px}
+    .badge{color:var(--muted); font-size:12px; letter-spacing:.18em; text-transform:uppercase}
+    .title{font-weight:700; font-size:20px}
+    .q{margin:14px 0 10px}
+    .grid{display:grid; grid-template-columns:1fr; gap:14px}
+    .buttons{display:flex; justify-content:space-between; gap:10px; margin-top:12px}
+    button{background:#1b1b1f; border:1px solid var(--border); color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer}
+    button.primary{background:var(--accent); border-color:#c62f2f}
+    button:disabled{opacity:.5; cursor:not-allowed}
+    .two{display:grid; grid-template-columns:1fr; gap:14px}
+    @media(min-width:860px){.two{grid-template-columns:1fr 1fr}}
+    .small{color:var(--muted); font-size:13px}
+    .list{margin:8px 0 0 18px}
+    a.cta{display:inline-block; padding:10px 14px; border-radius:12px; background:#1b1b1f; border:1px solid var(--border); color:var(--text); text-decoration:none}
+    a.cta.primary{background:var(--accent); border-color:#c62f2f}
+    .pill{display:inline-block; padding:4px 8px; border:1px solid var(--border); border-radius:999px; color:var(--muted); font-size:12px}
+    .center{display:flex; justify-content:center}
+    .box-row{display:flex; flex-wrap:wrap; gap:8px}
+    .num-box{width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid var(--border); background:#16161a; color:#d4d4d8; font-weight:600; cursor:pointer}
+    .num-box.selected{background:var(--accent); border-color:#c62f2f; color:#fff}
+    .num-box:focus{outline:2px solid #52525b}
+    blockquote{margin:10px 0 0; padding:12px 14px; border-left:3px solid var(--accent); background:#121216}
+    .modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50}
+    .modal{width:100%; max-width:520px; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:18px}
+    .field{display:flex; flex-direction:column; gap:6px; margin:8px 0}
+    .field input{background:#0f0f13; border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>The Brutal Dating Wheel</h1>
+      <p class="sub">Rate each statement from <b>1 (Never/Not at all true)</b> to <b>10 (Always/Absolutely true)</b>. High scores = strength.</p>
+    </header>
+    <main id="app"></main>
+  </div>
+  <div id="checkout" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="row" style="justify-content:space-between; align-items:center">
+        <div class="title">Get the Full Book – $19.99</div>
+        <button id="closeModal">Close</button>
+      </div>
+      <p class="small">Secure checkout (demo). Replace with Stripe Checkout in production.</p>
+      <div class="field"><label>Name</label><input id="pay-name" placeholder="Full name"/></div>
+      <div class="field"><label>Email</label><input id="pay-email" type="email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Card</label><input id="pay-card" placeholder="4242 4242 4242 4242"/></div>
+      <div class="row" style="justify-content:flex-end; gap:10px; margin-top:12px">
+        <button id="payCancel">Cancel</button>
+        <button id="payNow" class="primary">Pay $19.99</button>
+      </div>
+      <div id="payMsg" class="small" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    'use strict';
+    const QUIZ = Object.freeze([
+      { key:'clarity', title:'Clarity of Intent', q:Object.freeze([
+        'How clear are you, every time you date, about what you truly want?',
+        'How often do you state your intentions, even if it costs you the connection?',
+        'How rarely do you date out of boredom or for attention, instead of for real connection?',
+        'How disciplined are you in only pursuing people who match your long-term goals?',
+        'How consistently do you hold your standards, even if it means being alone?'
+      ])},
+      { key:'neediness', title:'Neediness / Attachment', q:Object.freeze([
+        'How comfortable are you being alone, without feeling desperate for someone’s attention or validation?',
+        'When someone doesn’t reply or shows less interest, how well do you maintain your confidence and self-respect?',
+        'How rarely do you obsess over what someone thinks of you after a date or message?',
+        'How easy is it for you to walk away from situations where you feel undervalued, without clinging or chasing?',
+        'How often do you focus on your own life and purpose, rather than centering your mood around your dating prospects?'
+      ])},
+      { key:'boundaries', title:'Self-Respect & Boundaries', q:Object.freeze([
+        'How consistently do you communicate your boundaries to others, even if it risks rejection or conflict?',
+        'When someone crosses your lines or disrespects you, how quickly do you address it or remove yourself from the situation?',
+        'How often do you say no to low-effort dates, flaky people, or situations that don’t meet your standards?',
+        'How rarely do you make excuses for other people’s bad behavior just to keep them around?',
+        'How proud are you of the standards you hold, even if it means spending more time single?'
+      ])},
+      { key:'patterns', title:'Pattern Awareness', q:Object.freeze([
+        'How quickly do you recognize when you’re repeating the same unhealthy dating patterns?',
+        'How often do you take honest responsibility for your role in failed connections, instead of blaming the other person or “bad luck”?',
+        'How easily can you spot your own red flags before things go wrong, not just after?',
+        'How regularly do you review your dating history to extract real lessons and change your approach?',
+        'How rarely do you ignore your gut feeling or rationalize obvious warning signs just to keep the fantasy alive?'
+      ])},
+      { key:'auth', title:'Authenticity vs. Performance', q:Object.freeze([
+        'How often do you present your real, unfiltered self when dating, instead of curating a persona to impress?',
+        'How comfortable are you sharing your honest opinions and flaws, even if they might be “liked”?',
+        'How rarely do you pretend to be someone you’re not, just to win someone’s approval?',
+        'How consistently do your words and actions align, regardless of who’s watching or what you might gain?',
+        'How easy is it for you to let go of connections where you feel pressured to perform or hide your true self?'
+      ])},
+      { key:'play', title:'Ability to Play / Flirt', q:Object.freeze([
+        'How naturally do you bring playfulness and fun into your interactions, without forcing it?',
+        'How often can you create genuine tension or flirtation, rather than defaulting to safe or serious conversation?',
+        'How comfortable are you with teasing, banter, or playful challenge, even with people you’re highly attracted to?',
+        'How rarely do you get stuck in “interview mode” or talk only about facts and logistics on dates?',
+        'How easily can you shift between light-hearted energy and deeper connection, keeping things dynamic and interesting?'
+      ])},
+      { key:'select', title:'Selectivity', q:Object.freeze([
+        'How intentional are you about who you give your time, energy, and attention to, rather than just accepting any interest?',
+        'How often do you initiate ending connections that don’t meet your standards, instead of waiting for the other person to decide?',
+        'How rarely do you find yourself saying yes to dates or relationships out of loneliness or FOMO?',
+        'How consistently do you screen for your non-negotiables, instead of hoping someone will change?',
+        'How proud are you of the selectivity you show, even if it means fewer matches or longer dry spells?'
+      ])},
+      { key:'resilience', title:'Resilience to Rejection', q:Object.freeze([
+        'How quickly do you recover your confidence after being rejected or ghosted?',
+        'How rarely do you internalize rejection as a sign that something is “wrong” with you?',
+        'How often do you see rejection as valuable feedback, not a personal attack?',
+        'How easily can you laugh off or detach from disappointing dating outcomes, instead of obsessing over them?',
+        'How consistently do you use rejection to sharpen your approach, rather than retreating or blaming others?'
+      ])},
+      { key:'sabotage', title:'Self-Sabotage Recognition', q:Object.freeze([
+        'How easily can you identify the ways you tend to ruin good dating situations before they fall apart?',
+        'How often do you catch yourself repeating self-sabotaging behaviors, even in the moment?',
+        'How rarely do you blame outside circumstances when dating goes wrong, instead of looking at your own role?',
+        'How consistently do you take responsibility for the ways you create your own obstacles in dating?',
+        'How proactive are you about changing patterns that have cost you potential connections in the past?'
+      ])},
+      { key:'reality', title:'Reality Check', q:Object.freeze([
+        'How honestly do you assess your current results in dating, without blaming external factors like “the apps” or “the scene”?',
+        'How often do you reflect on what you’re actually bringing to the table, instead of just focusing on what you want from others?',
+        'How rarely do you make excuses for your lack of progress, instead of confronting uncomfortable truths about yourself?',
+        'How consistently do you seek real feedback (from friends, mentors, or dates) to check your own blind spots?',
+        'How committed are you to changing what isn’t working, even if it means confronting things you’d rather avoid?'
+      ])}
+    ]);
+    const WRITEUPS = {
+      clarity: {
+        weakness: {
+          title: 'Clarity of Intent — Blind Spot',
+          reflection: 'When you lack clarity of intent, you wander through the dating world like you’re hoping for accidents instead of building opportunities. Moments don’t link; momentum never forms. Women don’t invest in uncertainty. Fixing this starts with deciding the role you want to play and then showing up in small, consistent ways that prove it. The plan isn’t loud — it’s steady. Build routine, build rhythm, and attraction will have a place to live.',
+          excerpt: '“Cute girl in the same hiring class + work/professional environment = Best course of action — Befriend early but don’t possess — meaning don’t be like a puppy waiting for her to follow you around. Excel in something that will have her looking to you for guidance. Try to lock in a group lunch or coffee break, or just make it a routine to beat her to it. If she gets coffee after lunch, try to be there first. If she goes to X place every Monday, try to be in line before her. All these things will eventually make her think you guys are in sync, and from there, she might say, ‘Hey, it’s Monday, see you at X restaurant later.’”'
+        },
+        strength: {
+          title: 'Clarity of Intent — Strength',
+          reflection: 'You move with direction. You guide instead of chase, and your consistency creates gravity. This is why she relaxes around you — nothing feels forced. Keep pairing that rhythm with timely escalation so familiarity turns into momentum at the right moment.',
+          excerpt: '“Routine is silent seduction. Predictability becomes familiarity; familiarity breeds connection. When you quietly set the tempo, the pursuit starts to feel inevitable — not pressured.”'
+        }
+      },
+      neediness: {
+        weakness: {
+          title: 'Neediness / Attachment — Blind Spot',
+          reflection: 'Neediness is the quiet deal-killer. If her replies control your mood, you’ve given away your frame. Dependence suffocates attraction because it pulls on her instead of drawing her in. Your job is to build an internal center so solid that her presence adds to your life without defining it.',
+          excerpt: '“Premature escalation without true attraction is like building a house on sand. You can force moments, but they won’t hold. You may get a kiss, you may even sleep together, but without the foundation, it’s empty calories. It doesn’t last, and it doesn’t grow. The man who rushes to lock her in before she’s truly invested only locks himself into a role she never chose for him.”'
+        },
+        strength: {
+          title: 'Neediness / Attachment — Strength',
+          reflection: 'You respect timing. You give space and let attraction breathe, so when you move, it feels earned. That patience is power. Use it to create moments that pull her toward you, then step back again. That push–pull is the art most men never learn.',
+          excerpt: '“When you stop trying to secure someone too quickly, you create room for real investment. Space makes the signal louder.”'
+        }
+      },
+      boundaries: {
+        weakness: {
+          title: 'Self-Respect & Boundaries — Blind Spot',
+          reflection: 'When boundaries are weak, your value erodes in silence. You let small disrespect slide to ‘keep the peace,’ and teach her you’ll stay no matter what. Boundaries aren’t walls — they protect the conditions where attraction thrives. Hold the line.',
+          excerpt: '“Excel in something that will have her looking to you for guidance. Don’t be like a puppy waiting for scraps. When you stand on your own ground, you force her to meet you there. That’s the unspoken frame women respond to — not the man who bends himself to fit her world, but the man who invites her into his.”'
+        },
+        strength: {
+          title: 'Self-Respect & Boundaries — Strength',
+          reflection: 'Your lines are clear and felt. You don’t posture; you simply live your standards. That quiet certainty is why she respects you. Keep making your boundaries directional — not just defensive — so they lead her deeper into your world.',
+          excerpt: '“Value is communicated in what you refuse as much as in what you offer. Standards are gravity.”'
+        }
+      },
+      patterns: {
+        weakness: {
+          title: 'Pattern Awareness — Blind Spot',
+          reflection: 'If you can’t see your patterns, you’ll keep reliving them with new faces. You’ll call it bad luck. It’s not. Start noticing when attraction builds and when it dies — that’s your personal blueprint. Awareness is the shortcut.',
+          excerpt: '“Face time is everything. Every moment you’re together creates chances to deepen the bond — and it also reveals the patterns you fall into without realizing it. Watch how you position yourself. Watch how you escalate. Watch the moments where she leans in versus the ones where she retreats. Those moments aren’t random; they’re your blueprint.”'
+        },
+        strength: {
+          title: 'Pattern Awareness — Strength',
+          reflection: 'You spot the loops and adjust fast. You don’t just have experiences — you learn from them. Keep a mental (or written) playbook so your wins become intentional, not lucky.',
+          excerpt: '“Mastery is repetition — with awareness. The tape doesn’t lie if you’re willing to watch it.”'
+        }
+      },
+      auth: {
+        weakness: {
+          title: 'Authenticity vs. Performance — Blind Spot',
+          reflection: 'If you’re performing, you might win attention, but you won’t hold it. Masks crack. The energy of trying to impress kills the natural ease that builds trust. Drop the character and be present. That’s the only way this ever lasts.',
+          excerpt: '“Value every interaction for what it is, not for the outcome you hope it will produce. Drop the need to win every moment, and you’ll stop playing a character. Women respond to the man who’s present, not the one auditioning for approval.”'
+        },
+        strength: {
+          title: 'Authenticity vs. Performance — Strength',
+          reflection: 'You show up as yourself. No gimmicks, no overcompensation. That congruence is rare and magnetic. Keep sharpening your self-awareness so you can be deliberate without slipping into performance.',
+          excerpt: '“Authenticity removes the static from the signal. When the inside matches the outside, trust forms fast.”'
+        }
+      },
+      play: {
+        weakness: {
+          title: 'Ability to Play / Flirt — Blind Spot',
+          reflection: 'If you can’t play, you can’t seduce. Interviews aren’t dates. Learn to tease, to create light tension, to be unserious on purpose. That’s the bridge from friendly to romantic.',
+          excerpt: '“Invite her to study with you, but bring snacks you ‘accidentally’ bought for two. Walk past the quiet corner and joke that you’d get kicked out for laughing too loud. The small, unserious moments let her see you as more than just another guy.”'
+        },
+        strength: {
+          title: 'Ability to Play / Flirt — Strength',
+          reflection: 'You keep the energy alive without trying too hard. Your playfulness is calibrated — light, teasing, charged. Use it to weave private-world moments and then escalate before the momentum cools.',
+          excerpt: '“Every shared smirk is a thread. Keep pulling the right ones and tension becomes a rope you both hold.”'
+        }
+      },
+      select: {
+        weakness: {
+          title: 'Selectivity — Blind Spot',
+          reflection: 'When you’re not selective, you broadcast scarcity. If everyone is good enough, you’re the one who isn’t. Set standards and enforce them. Choose where you invest or you’ll keep overpaying for the wrong attention.',
+          excerpt: '“Choose your timing. Choose your target. Choose your escalation. Every choice filters the experience into something intentional — or something sloppy. A man who treats every opportunity the same way gets the same result: average.”'
+        },
+        strength: {
+          title: 'Selectivity — Strength',
+          reflection: 'You move with discernment. You pick, you don’t plead. That creates intrigue because it signals value. Make your criteria visible through actions so she feels she earned her spot in your attention.',
+          excerpt: '“Standards turn attention into invitation. She leans in when she knows it means something.”'
+        }
+      },
+      resilience: {
+        weakness: {
+          title: 'Resilience to Rejection — Blind Spot',
+          reflection: 'If “no” knocks you out, you’re playing scared. You’ll hesitate more than you act. Reframe rejection as calibration, not a verdict. Keep showing up — that’s the entire game.',
+          excerpt: '“You will hear things that bruise your ego. You will be ignored. You will be dismissed. But every ‘no’ is also proof that you’re in the arena. The man who stops showing up because he’s been knocked down has already lost.”'
+        },
+        strength: {
+          title: 'Resilience to Rejection — Strength',
+          reflection: 'You take hits and keep your frame. That steadiness is rare and attractive. Use every rejection to fine-tune your approach so your win rate climbs while your mood stays flat.',
+          excerpt: '“Emotional callus lets you stay playful after setbacks. Unshaken is unforgettable.”'
+        }
+      },
+      sabotage: {
+        weakness: {
+          title: 'Self-Sabotage Recognition — Blind Spot',
+          reflection: 'If you don’t see your own leaks, you’ll keep sinking. Over-texting, rushing escalation, undercutting your frame — these are the small moves that kill momentum. Catch them in the act and the whole game changes.',
+          excerpt: '“Don’t try to possess her early. Don’t give the impression you’re waiting around to be chosen. Attraction needs room; the man who rushes to close the deal often closes the door instead.”'
+        },
+        strength: {
+          title: 'Self-Sabotage Recognition — Strength',
+          reflection: 'You spot and stop your own bad habits in real time. That adaptability keeps interactions alive. Keep refining until it’s instinct, not effort.',
+          excerpt: '“Most men double down on mistakes. Catching yours mid-stride is a superpower.”'
+        }
+      },
+      reality: {
+        weakness: {
+          title: 'Reality Check — Blind Spot',
+          reflection: 'If you won’t face the truth, you’ll play a fantasy. You’ll misread signals and make moves based on hope instead of facts. Brutal honesty with yourself is the base layer of progress. Start there.',
+          excerpt: '“Truth is your friend. Even when it stings, it beats building castles in the air. A man who knows exactly where he stands chooses his next move with precision. A man who doesn’t is at the mercy of his imagination.”'
+        },
+        strength: {
+          title: 'Reality Check — Strength',
+          reflection: 'You see things as they are. That clarity makes your presence grounded and your moves efficient. Pair it with creative strategy and you become both accurate and compelling.',
+          excerpt: '“Clarity is magnetic. People relax around a man who deals in reality.”'
+        }
+      }
+    };
+    let step = 0;
+    const answers = Object.fromEntries(QUIZ.map(s => [s.key, new Array(s.q.length).fill(5)]));
+    const app = document.getElementById('app');
+    const avg = (arr) => Math.round((arr.reduce((a,b)=>a+b,0)/arr.length)*100)/100;
+    const sectionAverages = () => QUIZ.map(s => ({ key:s.key, title:s.title, avg: avg(answers[s.key]) }));
+    function render(){
+      app.innerHTML = '';
+      if(step < QUIZ.length){ renderSection(QUIZ[step]); } else { renderResults(); }
+    }
+    function el(tag, attrs={}, children=[]){
+      const node = document.createElement(tag);
+      for (const [k,v] of Object.entries(attrs)){
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = v;
+        else if (k === 'html') node.innerHTML = v;
+        else node.setAttribute(k,v);
+      }
+      for (const c of children) node.appendChild(c);
+      return node;
+    }
+    function buildBoxes(sectionKey, qIdx){
+      const row = el('div',{class:'box-row'});
+      for(let n=1;n<=10;n++){
+        const b = el('button',{class:'num-box','aria-label':`Set ${n} for question ${qIdx+1}`});
+        b.textContent = n;
+        if(answers[sectionKey][qIdx] === n) b.classList.add('selected');
+        b.onclick = ()=>{ answers[sectionKey][qIdx] = n; render(); };
+        row.appendChild(b);
+      }
+      return row;
+    }
+    function renderSection(section){
+      const card = el('div',{class:'card'});
+      const head = el('div',{class:'section-head'},[
+        el('div',{},[
+          el('div',{class:'badge',text:`Step ${step+1} of ${QUIZ.length}`}),
+          el('div',{class:'title',text:section.title}),
+        ]),
+        el('div',{class:'small',text:'Tap a number (1–10)'} )
+      ]);
+      card.appendChild(head);
+      const grid = el('div',{class:'grid'});
+      section.q.forEach((q, i)=>{
+        const box = el('div',{class:'card'});
+        box.style.background = '#16161a';
+        const p = el('p',{class:'q',text:q});
+        const boxes = buildBoxes(section.key, i);
+        const sel = el('div',{class:'small', text:`Selected: ${answers[section.key][i]}`});
+        box.append(p, boxes, sel);
+        grid.appendChild(box);
+      });
+      card.appendChild(grid);
+      const btns = el('div',{class:'buttons'});
+      const back = el('button',{text:'Back'});
+      back.disabled = step===0;
+      back.onclick = ()=>{ step=Math.max(0,step-1); render(); };
+      const right = el('div',{class:'row'});
+      const reset = el('button',{text:'Reset'});
+      reset.onclick = ()=>{ for(const k in answers){ answers[k]=answers[k].map(()=>5);} step=0; render(); };
+      const next = el('button',{class:'primary', text: step===QUIZ.length-1 ? 'See Results' : 'Next'});
+      next.onclick = ()=>{ step=Math.min(QUIZ.length,step+1); render(); };
+      right.append(reset,next);
+      btns.append(back,right);
+      card.appendChild(btns);
+      app.appendChild(card);
+    }
+    function renderResults(){
+      const two = el('div',{class:'two'});
+      const chartCard = el('div',{class:'card'});
+      chartCard.append(
+        el('h2',{class:'title',text:'Your Dating Wheel'}),
+        el('p',{class:'small',text:'Higher = stronger mastery in that area.'}),
+        el('canvas',{id:'wheel',width:'450',height:'450'})
+      );
+      const snap = el('div',{class:'card'});
+      const avgs = sectionAverages();
+      const sorted = [...avgs].sort((a,b)=>b.avg-a.avg);
+      const maxA = sorted[0];
+      let minA = sorted[sorted.length-1];
+      if (maxA && minA && maxA.key===minA.key && sorted.length>1){
+        const alt = sorted[sorted.length-2];
+        if (alt) minA = alt;
+      }
+      snap.append(
+        el('h3',{class:'title',text:'Snapshot'}),
+        el('p',{html:`<span class="small">Strongest area:</span> <b>${maxA.title}</b> (${maxA.avg}/10)`}),
+        el('p',{html:`<span class="small">Biggest blind spot:</span> <b>${minA.title}</b> (${minA.avg}/10)`}),
+        el('p',{class:'small',text:'Use this like a post-game tape review. Double down on what works. Fix the lowest first.'})
+      );
+      two.append(chartCard,snap);
+      app.appendChild(two);
+      const deep = el('div',{class:'grid'});
+      const topKey = QUIZ.find(s=>s.key===maxA.key).key;
+      const lowKey = QUIZ.find(s=>s.key===minA.key).key;
+      deep.appendChild(buildDeepCard(lowKey, 'weakness'));
+      deep.appendChild(buildDeepCard(topKey, 'strength'));
+      app.appendChild(deep);
+      const cta = el('div',{class:'card'});
+      cta.append(
+        el('h3',{class:'title',text:'Next Steps'}),
+        el('p',{class:'small',text:'Want the full playbook? Get the complete book and level up the lowest category first.'}),
+        el('div',{class:'row', style:'gap:10px'},[
+          el('a',{class:'cta', href:'#', id:'coachLink', text:'Book 1:1 Coaching'}),
+          el('a',{class:'cta primary', href:'#', id:'getBook', text:'Get the Full Book – $19.99'})
+        ])
+      );
+      app.appendChild(cta);
+      const labels = QUIZ.map(s=>s.title);
+      const data = avgs.map(s=>s.avg);
+      const canvas = document.getElementById('wheel');
+      const ctx = canvas.getContext('2d');
+      new Chart(ctx, {
+        type: 'radar',
+        data: { labels, datasets: [{ label: 'You', data, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ef4444', backgroundColor: 'rgba(239,68,68,0.45)', borderWidth: 2, pointBackgroundColor: '#fff' }] },
+        options: { scales: { r: { angleLines: { color:'#2a2a2e' }, grid: { color:'#2a2a2e' }, pointLabels: { color:'#d4d4d8', font:{ size:11 } }, suggestedMin: 1, suggestedMax: 10, ticks: { color:'#a1a1aa', stepSize:1 } } }, plugins: { legend: { display:false } } }
+      });
+      document.querySelectorAll('a[href="#"]').forEach(a=>a.addEventListener('click',e=>e.preventDefault()));
+      const btn = document.getElementById('getBook');
+      const modal = document.getElementById('checkout');
+      const closeModal = document.getElementById('closeModal');
+      const payCancel = document.getElementById('payCancel');
+      const payNow = document.getElementById('payNow');
+      const payMsg = document.getElementById('payMsg');
+      btn.addEventListener('click',()=>{ modal.style.display = 'flex'; modal.setAttribute('aria-hidden','false'); });
+      const hideModal = ()=>{ modal.style.display = 'none'; modal.setAttribute('aria-hidden','true'); payMsg.textContent=''; };
+      closeModal.addEventListener('click',hideModal);
+      payCancel.addEventListener('click',hideModal);
+      payNow.addEventListener('click',()=>{
+        payMsg.textContent = 'Processing payment... (demo)';
+        setTimeout(()=>{ payMsg.innerHTML = 'Payment approved. <a class="cta" href="#" download>Download PDF</a> (Replace with real, time-limited link).'; },900);
+      });
+    }
+    function buildDeepCard(key, mode){
+      const data = WRITEUPS[key][mode];
+      const card = el('div',{class:'card'});
+      card.append(
+        el('div',{class:'badge',text: mode==='weakness' ? 'Blind Spot' : 'Top Strength'}),
+        el('h3',{class:'title',text:data.title}),
+        el('p',{text:data.reflection}),
+        el('p',{class:'small',text:'Excerpt from Eliteness:'}),
+        el('blockquote',{text:data.excerpt})
+      );
+      return card;
+    }
+    render();
+  })();
+  </script>
+</body>
+</html>
